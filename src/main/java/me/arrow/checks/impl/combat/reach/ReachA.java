@@ -84,7 +84,9 @@ public class ReachA extends Check {
         MAX_FORGIVING_VERTICAL_EXPAND = Checks.Setting.REACH_A_MAX_FORGIVING_VERTICAL_BOX_EXPAND.getDouble();
         MAX_REACH_TOLERANCE = Checks.Setting.REACH_A_MAX_REACH_TOLERANCE.getDouble();
         USE_TRUST_FACTOR = Checks.Setting.REACH_A_USE_TRUST_FACTOR.getBoolean();
-        BEDROCK_TOLERANCE_MULTIPLIER = BedrockTolerance.multiplier(Config.Setting.BEDROCK_TOLERANCE.getDouble());
+        BEDROCK_TOLERANCE_MULTIPLIER = BedrockTolerance.multiplier(
+                Config.Setting.BEDROCK_TOLERANCE.getDouble(),
+                ((Number) Config.Setting.BEDROCK_TOLERANCE.getDefaultValue()).doubleValue());
     }
 
     @Override

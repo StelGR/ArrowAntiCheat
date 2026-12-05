@@ -25,7 +25,11 @@ import java.util.List;
  */
 public final class AlertThrottle {
 
+    // ── Constants ────────────────────────────────────────────────────────
+
     private static final long WINDOW_MILLIS = 1_000L;
+
+    // ── State ────────────────────────────────────────────────────────────
 
     private final int capacity; // max tokens; 0 disables the limit
 
@@ -44,6 +48,8 @@ public final class AlertThrottle {
     public AlertThrottle(long ignoredCheckCooldownMillis, int bundlesPerWindow) {
         this(bundlesPerWindow);
     }
+
+    // ── Admission ────────────────────────────────────────────────────────
 
     /**
      * Returns the entries that may be alerted now, in their original order.
@@ -72,6 +78,8 @@ public final class AlertThrottle {
         return Collections.emptyList();
     }
 
+    // ── Refill ───────────────────────────────────────────────────────────
+
     private void refill(long nowMillis) {
 
         if (this.lastRefillMillis < 0L) {
@@ -90,6 +98,8 @@ public final class AlertThrottle {
             this.lastRefillMillis = nowMillis;
         }
     }
+
+    // ── Reporting ────────────────────────────────────────────────────────
 
     /** Returns the held-back count and clears it, so it is reported exactly once. */
     public int takeSuppressed() {

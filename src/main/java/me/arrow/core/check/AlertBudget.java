@@ -9,6 +9,8 @@ package me.arrow.core.check;
  */
 public final class AlertBudget {
 
+    // ── State ────────────────────────────────────────────────────────────
+
     private final int limit;
 
     private int recorded;
@@ -18,6 +20,8 @@ public final class AlertBudget {
     public AlertBudget(int limit) {
         this.limit = Math.max(1, limit);
     }
+
+    // ── Slot reservation ────────────────────────────────────────────────
 
     /** Reserves one slot for a check, or counts it as dropped when the budget is spent. */
     public boolean tryRecord(String checkName) {
@@ -33,6 +37,8 @@ public final class AlertBudget {
 
         return true;
     }
+
+    // ── Reporting ────────────────────────────────────────────────────────
 
     public String getLastDropped() {
         return this.lastDropped;

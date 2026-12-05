@@ -144,10 +144,9 @@ public class Profile implements CoreProfile {
     private final Player player;
     private final UUID uuid;
 
-    /**
-     * The player's Bukkit state as of the last tick. Captured on the thread that
-     * owns the player, read from the packet thread, so it must never be mutated.
-     */
+    // ── Thread-safe state (main thread writes, packet thread reads) ───────
+
+    /** The player's Bukkit state as of the last tick. Captured on the thread that owns the player. */
     private volatile PlayerSnapshot snapshot;
 
     /** Cached Floodgate/Geyser answer; it cannot change during a session. */

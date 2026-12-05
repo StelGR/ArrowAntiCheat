@@ -69,7 +69,9 @@ public abstract class AbstractCheck {
         this.checkName = check.getCheckName();
         this.checkType = type;
         this.description = description;
-        this.bedrockMultiplier = BedrockTolerance.multiplier(Config.Setting.BEDROCK_TOLERANCE.getDouble());
+        this.bedrockMultiplier = BedrockTolerance.multiplier(
+                Config.Setting.BEDROCK_TOLERANCE.getDouble(),
+                ((Number) Config.Setting.BEDROCK_TOLERANCE.getDefaultValue()).doubleValue());
 
         final CommentedFileConfiguration config = Arrow.getInstance().getChecks();
         final String checkName = this.checkName;

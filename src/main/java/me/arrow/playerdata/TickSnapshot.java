@@ -14,8 +14,12 @@ import lombok.Getter;
 @Getter
 public final class TickSnapshot {
 
+    // ── Constants ────────────────────────────────────────────────────────
+
     /** The state before the first tick. */
     public static final TickSnapshot START = new TickSnapshot(0, 0L);
+
+    // ── State ────────────────────────────────────────────────────────────
 
     private final int tick;
     private final long capturedAtMillis;
@@ -24,6 +28,8 @@ public final class TickSnapshot {
         this.tick = tick;
         this.capturedAtMillis = capturedAtMillis;
     }
+
+    // ── Tick advance ─────────────────────────────────────────────────────
 
     /** The state for the following tick. This instance is left untouched. */
     public TickSnapshot next(long capturedAtMillis) {

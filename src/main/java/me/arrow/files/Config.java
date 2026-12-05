@@ -308,6 +308,13 @@ public class Config implements Initializer {
 
 
         /**
+         * @return the default value defined for this setting, or null for sections.
+         */
+        public Object getDefaultValue() {
+            return this.defaultValue;
+        }
+
+        /**
          * @return true if this setting is only a section and doesn't contain an actual value
          */
         public boolean isSection() {
