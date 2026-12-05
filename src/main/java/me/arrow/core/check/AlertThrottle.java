@@ -4,22 +4,21 @@ import me.arrow.api.events.AlertBundle;
 
 import java.util.ArrayList;
 import java.util.Collections;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 
 /**
- * Decides which flagged checks may actually reach staff.
+ * Decides which flagged check bundles may actually reach staff.
  *
- * <p>Bundling groups the checks of one packet, but a cheat that flags every
- * packet still produces one bundle per packet. Two limits run here: a per-check
- * cooldown, so one check alerts at most once per window, and a per-player budget
- * of bundles per second, so a cheat failing many different checks cannot flood
- * either.</p>
+ * <p>A cheat that flags every packet still produces one bundle per packet, so a
+ * single per-player token bucket (refilling at {@code bundlesPerWindow} tokens
+ * per second) caps how many bundles can be alerted. A bundle either consumes
+ * one token and is admitted in full, or is held back entirely; individual
+ * checks are no longer cooled down separately.</p>
  *
- * <p>Nothing is lost silently: everything held back is counted so the packet can
- * report it. Violation levels are untouched, because checks count the flag before
- * it ever reaches this class, so punishments still happen.</p>
+ * <p>Nothing is lost silently: every held-back bundle's entries are counted so
+ * the packet can report them. Violation levels are untouched, because checks
+ * count the flag before it ever reaches this class, so punishments still
+ * happen.</p>
  *
  * <p>One instance belongs to one profile and is only used from that profile's
  * packet thread, so it needs no synchronization.</p>
@@ -28,87 +27,68 @@ public final class AlertThrottle {
 
     private static final long WINDOW_MILLIS = 1_000L;
 
-    private final long checkCooldownMillis;
-    private final int bundlesPerWindow;
+    private final int capacity; // max tokens; 0 disables the limit
 
-    private final Map<String, Long> lastAlertAt = new HashMap<>();
-
-    private long windowStartMillis = -1L;
-    private int bundlesInWindow;
+    private int tokens;
+    private long lastRefillMillis;
     private int suppressed;
     private String lastSuppressedCheck;
 
-    public AlertThrottle(long checkCooldownMillis, int bundlesPerWindow) {
-        this.checkCooldownMillis = Math.max(0L, checkCooldownMillis);
-        this.bundlesPerWindow = Math.max(0, bundlesPerWindow);
+    public AlertThrottle(int bundlesPerWindow) {
+        this.capacity = Math.max(0, bundlesPerWindow);
+        this.tokens = this.capacity;
+        this.lastRefillMillis = -1L;
+    }
+
+    /** Backwards-friendly constructor ignoring the removed per-check cooldown. */
+    public AlertThrottle(long ignoredCheckCooldownMillis, int bundlesPerWindow) {
+        this(bundlesPerWindow);
     }
 
     /**
      * Returns the entries that may be alerted now, in their original order.
      *
-     * <p>Checks still inside their cooldown are held back, and the remaining
-     * entries are dropped while the per-player budget is spent; both cases are
-     * counted as suppressed. Accepted entries record their cooldown and take one
-     * slot of the budget.</p>
+     * <p>The whole bundle takes one token when the bucket has one; otherwise
+     * every entry is held back and counted as suppressed.</p>
      */
     public List<AlertBundle.Entry> admit(List<AlertBundle.Entry> entries, long nowMillis) {
 
         if (entries == null || entries.isEmpty()) return Collections.emptyList();
 
-        final List<AlertBundle.Entry> allowed = new ArrayList<>(entries.size());
+        if (this.capacity <= 0) return new ArrayList<>(entries);
+
+        this.refill(nowMillis);
+
+        if (this.tokens >= 1) {
+            this.tokens--;
+            return new ArrayList<>(entries);
+        }
 
         for (AlertBundle.Entry entry : entries) {
-
-            if (this.isCoolingDown(entry, nowMillis)) {
-                this.suppress(entry);
-                continue;
-            }
-
-            allowed.add(entry);
+            this.suppressed++;
+            this.lastSuppressedCheck = entry.getDisplayName();
         }
 
-        if (allowed.isEmpty()) return allowed;
-
-        if (!this.hasBudget(nowMillis)) {
-            for (AlertBundle.Entry entry : allowed) this.suppress(entry);
-
-            return Collections.emptyList();
-        }
-
-        this.bundlesInWindow++;
-
-        for (AlertBundle.Entry entry : allowed) {
-            this.lastAlertAt.put(entry.getDisplayName(), nowMillis);
-        }
-
-        return allowed;
+        return Collections.emptyList();
     }
 
-    private boolean isCoolingDown(AlertBundle.Entry entry, long nowMillis) {
+    private void refill(long nowMillis) {
 
-        if (this.checkCooldownMillis == 0L) return false;
-
-        final Long lastAlert = this.lastAlertAt.get(entry.getDisplayName());
-
-        return lastAlert != null && nowMillis - lastAlert < this.checkCooldownMillis;
-    }
-
-    /** Rolls the one second window and reports whether another bundle fits. */
-    private boolean hasBudget(long nowMillis) {
-
-        if (this.bundlesPerWindow == 0) return true;
-
-        if (this.windowStartMillis < 0L || nowMillis - this.windowStartMillis >= WINDOW_MILLIS) {
-            this.windowStartMillis = nowMillis;
-            this.bundlesInWindow = 0;
+        if (this.lastRefillMillis < 0L) {
+            this.lastRefillMillis = nowMillis;
+            return;
         }
 
-        return this.bundlesInWindow < this.bundlesPerWindow;
-    }
+        long elapsed = nowMillis - this.lastRefillMillis;
 
-    private void suppress(AlertBundle.Entry entry) {
-        this.suppressed++;
-        this.lastSuppressedCheck = entry.getDisplayName();
+        if (elapsed <= 0L) return;
+
+        int add = (int) ((elapsed * (long) this.capacity) / WINDOW_MILLIS);
+
+        if (add > 0) {
+            this.tokens = Math.min(this.capacity, this.tokens + add);
+            this.lastRefillMillis = nowMillis;
+        }
     }
 
     /** Returns the held-back count and clears it, so it is reported exactly once. */

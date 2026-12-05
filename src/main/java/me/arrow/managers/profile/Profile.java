@@ -173,9 +173,8 @@ public class Profile implements CoreProfile {
     /** Counts the checks this packet dropped, so they are reported instead of lost. */
     private final AlertBudget alertBudget = new AlertBudget(MAX_ALERTS_PER_PACKET);
 
-    /** Per-player alert throttling: one cooldown per check and a bundle budget. */
+    /** Per-player alert throttling: a single token bucket of bundles per second. */
     private final AlertThrottle alertThrottle = new AlertThrottle(
-            Config.Setting.CHECK_SETTINGS_ALERT_CHECK_COOLDOWN_MS.getInt(),
             Config.Setting.CHECK_SETTINGS_ALERT_BUNDLES_PER_SECOND.getInt());
     //------------------------------------------
 
