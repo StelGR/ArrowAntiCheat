@@ -197,7 +197,7 @@ public class OmniSprintA extends Check {
             if (exempt("vehicle", profile.getExempt().isVehicle())) { rewardAll(0.75D); return; }
             if (exempt("cancelled", profile.shouldCancel())) { rewardAll(0.75D); return; }
             if (exempt("slimeBounce", profile.isBouncingOnSlime())) { rewardAll(0.75D); return; }
-            if (exempt("insideVehicle", profile.getPlayer().isInsideVehicle())) { rewardAll(0.75D); return; }
+            if (exempt("insideVehicle", profile.getSnapshot().isInsideVehicle())) { rewardAll(0.75D); return; }
             if (exempt("recentVehicle", profile.getVehicleData().getSinceVehicleTicks() > 0
                     && profile.getVehicleData().getSinceVehicleTicks() < 5 + profile.getConnectionData().getClientTickTrans())) { rewardAll(0.75D); return; }
 

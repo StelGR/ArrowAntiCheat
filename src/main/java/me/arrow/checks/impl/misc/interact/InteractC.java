@@ -40,7 +40,7 @@ public class InteractC extends Check {
             }
 
             boolean invalid1 = profile.getPredictionData().isUseShield() && attacking;
-            boolean invalid2 = profile.getPlayer().isBlocking() && attacking;
+            boolean invalid2 = profile.getSnapshot().isBlocking() && attacking;
 //
 //            if (invalid1)
 //            {

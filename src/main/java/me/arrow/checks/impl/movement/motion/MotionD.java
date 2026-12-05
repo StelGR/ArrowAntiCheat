@@ -54,7 +54,7 @@ public class MotionD extends Check {
                 if (exempt("gliding", movementData.isGlidingOrRecentlyGlided(30))) { resetMotionBuffer(); return; }
                 if (exempt("cancelledBlockPlaceAbove", profile.getBlockProcessor().isCancelledBlockPlaceAbove(12 + (profile.getConnectionData().getClientTickTrans() * 2)))) { resetMotionBuffer(); return; }
                 if (exempt("recentVelocity", profile.getVelocityData().isTakingVelocity() && profile.getVelocityData().getVelocityTicks() < 10)) { resetMotionBuffer(); return; }
-                if (exempt("insideVehicle", profile.getPlayer().isInsideVehicle())) { resetMotionBuffer(); return; }
+                if (exempt("insideVehicle", profile.getSnapshot().isInsideVehicle())) { resetMotionBuffer(); return; }
 
                 if (exempt("predictUpwards", movementData.getSincePredictUpwardsTicks() < 10)) {
                     buffer -= Math.min(buffer, 0.5);

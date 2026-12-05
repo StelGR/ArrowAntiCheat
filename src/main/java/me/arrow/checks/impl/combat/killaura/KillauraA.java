@@ -327,7 +327,7 @@ public class KillauraA extends Check {
     }
 
     private boolean hardExempt(MovementData movementData) {
-        return profile.getPlayer().isInsideVehicle()
+        return profile.getSnapshot().isInsideVehicle()
                 || profile.isExempt().isTeleports()
                 || profile.getVelocityData().isTakingVelocity()
 

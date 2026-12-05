@@ -17,7 +17,13 @@ import me.arrow.checks.types.TrustFactor;
 import me.arrow.core.event.CoreProfile;
 import me.arrow.files.Config;
 import me.arrow.backend.bukkit.listener.ClientBrandListener;
-import me.arrow.core.thread.ProfileThread;
+import me.arrow.api.events.AlertBundle;
+import me.arrow.api.events.AlertBundleEvent;
+import me.arrow.core.check.AlertBudget;
+import me.arrow.core.check.AlertThrottle;
+import me.arrow.managers.errors.ErrorMonitor;
+import me.arrow.playerdata.PlayerSnapshot;
+import me.arrow.playerdata.TickSnapshot;
 import me.arrow.playerdata.data.CheckHolder;
 import me.arrow.playerdata.data.impl.*;
 import me.arrow.playerdata.data.impl.worldcomp.BlockProcessor;
@@ -36,6 +42,7 @@ import me.arrow.utils.customutils.EventTimer;
 import me.arrow.utils.customutils.EvictingMap;
 import me.arrow.utils.customutils.OtherUtility;
 import me.arrow.utils.versionutils.VersionUtils;
+import org.bukkit.Bukkit;
 import org.bukkit.GameMode;
 import org.bukkit.Location;
 import org.bukkit.Material;
@@ -50,7 +57,9 @@ import org.bukkit.inventory.meta.SkullMeta;
 import org.geysermc.floodgate.api.FloodgateApi;
 import org.geysermc.geyser.api.GeyserApi;
 
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
@@ -129,12 +138,45 @@ public class Profile implements CoreProfile {
     private int totalLogs;
 
     @Getter @Setter
-    private boolean velocityAlerts = true;
+    private volatile boolean velocityAlerts = true;
 
     //------------------------------------------
-    private final ProfileThread profileThread;
     private final Player player;
     private final UUID uuid;
+
+    /**
+     * The player's Bukkit state as of the last tick. Captured on the thread that
+     * owns the player, read from the packet thread, so it must never be mutated.
+     */
+    private volatile PlayerSnapshot snapshot;
+
+    /** Cached Floodgate/Geyser answer; it cannot change during a session. */
+    private volatile Boolean bedrockPlayer;
+
+    /**
+     * Per-tick state published by {@link me.arrow.tasks.TickTask} on the thread
+     * that owns the player and read by the checks on the packet thread. It is
+     * replaced, never modified, so the main thread no longer writes a field the
+     * packet thread reads.
+     *
+     * <p>Declared before the {@link EventTimer} fields below: their constructors
+     * call {@link #getTick()} while this instance is still being built.</p>
+     */
+    private volatile TickSnapshot tickState = TickSnapshot.START;
+
+    /** Checks that flagged during the packet being handled; only touched by the packet thread. */
+    private final List<AlertBundle.Entry> pendingAlerts = new ArrayList<>(4);
+
+    /** A single packet should never be able to queue an unbounded alert. */
+    private static final int MAX_ALERTS_PER_PACKET = 16;
+
+    /** Counts the checks this packet dropped, so they are reported instead of lost. */
+    private final AlertBudget alertBudget = new AlertBudget(MAX_ALERTS_PER_PACKET);
+
+    /** Per-player alert throttling: one cooldown per check and a bundle budget. */
+    private final AlertThrottle alertThrottle = new AlertThrottle(
+            Config.Setting.CHECK_SETTINGS_ALERT_CHECK_COOLDOWN_MS.getInt(),
+            Config.Setting.CHECK_SETTINGS_ALERT_BUNDLES_PER_SECOND.getInt());
     //------------------------------------------
 
 
@@ -158,7 +200,7 @@ public class Profile implements CoreProfile {
             vehicleTicks = new EventTimer(20, this),
             reelingTicks = new EventTimer(40, this);
 
-    private int tick, flyingTicks;
+    private int flyingTicks;
     private Vector3d lastFlyingPosition;
     private boolean lastFlyingOnGround;
 
@@ -166,8 +208,10 @@ public class Profile implements CoreProfile {
     private final Map<Integer, Long> iSentTransactions = new EvictingMap<>(100);
     private final Map<Short, Long> sSentTransactions = new EvictingMap<>(100);
 
-    boolean verbose = false, alerts = false, banned = false, setbackDebug = false, pingkicked = false;
-    String verbosingClass = "None";
+    // Volatile: written by admin commands on the main thread, read by checks on
+    // the packet thread. Swapping the reference/flag is atomic; no lock needed.
+    volatile boolean verbose = false, alerts = false, banned = false, setbackDebug = false, pingkicked = false;
+    volatile String verbosingClass = "None";
 
     private final PacketRateTracker clientPacketTracker = new PacketRateTracker();
     private final PacketRateTracker serverPacketTracker = new PacketRateTracker();
@@ -180,6 +224,9 @@ public class Profile implements CoreProfile {
 
         //UUID
         this.uuid = player.getUniqueId();
+
+        //Bukkit state, captured here because the join event runs on the main thread
+        this.snapshot = PlayerSnapshot.capture(player);
 
         //Version
         version  = VersionUtils.getClientVersion(player);
@@ -215,10 +262,6 @@ public class Profile implements CoreProfile {
 
         //Exempt
         this.exempt = new Exempt(this);
-
-        //Thread
-        this.profileThread = Arrow.getInstance().getThreadManager().getAvailableProfileThread();
-
 
         //Initialize Checks
         reloadChecks();
@@ -260,6 +303,88 @@ public class Profile implements CoreProfile {
     @Override
     public void resetDeathTimer() {
         getSinceDeathTimer().reset();
+    }
+
+    /** Re-reads the player's Bukkit state. Must run on the thread that owns the player. */
+    public void refreshSnapshot() {
+        this.snapshot = PlayerSnapshot.capture(this.player);
+    }
+
+    /** Records a flagged check for the alert bundle of the packet being handled. */
+    public void recordAlert(AlertBundle.Entry alert) {
+
+        if (alert == null) return;
+        if (!this.alertBudget.tryRecord(alert.getCheckName())) return;
+
+        this.pendingAlerts.add(alert);
+    }
+
+    /**
+     * Sends the checks that flagged during this packet as one alert bundle.
+     *
+     * <p>Called at the end of packet handling, and only for this profile's
+     * packet thread, so the pending list needs no synchronization.</p>
+     */
+    public void flushAlerts() {
+
+        this.reportDroppedAlerts();
+
+        if (this.pendingAlerts.isEmpty()) return;
+
+        final List<AlertBundle.Entry> entries = new ArrayList<>(this.pendingAlerts);
+        this.pendingAlerts.clear();
+        this.alertBudget.reset();
+
+        final List<AlertBundle.Entry> admitted =
+                this.alertThrottle.admit(entries, System.currentTimeMillis());
+
+        if (!admitted.isEmpty()) {
+            /*
+             * The listener alerts once per bundle and ignores cancelled events, so
+             * cancelling this suppresses the alert. There is no direct listener call:
+             * the Bukkit backend reports isFabric() as false.
+             */
+            try {
+                Bukkit.getPluginManager().callEvent(new AlertBundleEvent(new AlertBundle(this.player, admitted)));
+            } catch (Throwable failure) {
+                ErrorMonitor.report("Profile", "fire-alert-bundle", failure,
+                        "player=" + (this.player == null ? "Unknown" : this.player.getName())
+                                + ", checks=" + admitted.size());
+            }
+        }
+
+        this.reportThrottledAlerts();
+    }
+
+    /** Reports the checks this packet held back because of alert throttling. */
+    private void reportThrottledAlerts() {
+
+        final int suppressed = this.alertThrottle.takeSuppressed();
+
+        if (suppressed == 0) return;
+
+        final String playerName = this.player == null ? "Unknown" : this.player.getName();
+
+        ErrorMonitor.reportMessage("Profile", "alert-throttle",
+                "Held back " + suppressed + " flagged check(s): per-check cooldown of "
+                        + Config.Setting.CHECK_SETTINGS_ALERT_CHECK_COOLDOWN_MS.getInt() + "ms, at most "
+                        + Config.Setting.CHECK_SETTINGS_ALERT_BUNDLES_PER_SECOND.getInt() + " bundle(s) per second",
+                "player=" + playerName + ", last=" + this.alertThrottle.getLastSuppressedCheck());
+    }
+
+    /** Reports the checks this packet dropped because its alert bundle was full. */
+    private void reportDroppedAlerts() {
+
+        final int dropped = this.alertBudget.takeDropped();
+
+        if (dropped == 0) return;
+
+        final String playerName = this.player == null ? "Unknown" : this.player.getName();
+
+        ErrorMonitor.reportMessage("Profile", "alert-bundle-overflow",
+                "Dropped " + dropped + " flagged check(s): a packet's alert bundle holds at most "
+                        + MAX_ALERTS_PER_PACKET,
+                "player=" + playerName + ", last=" + this.alertBudget.getLastDropped());
     }
 
     public void handleReceive(PacketReceiveEvent event) {
@@ -311,6 +436,8 @@ public class Profile implements CoreProfile {
                 this.movementData.getSetbackProcessor().recordSafeGroundPostCheck();
             }
         }
+
+        this.flushAlerts();
     }
 
     public void handleSend(PacketSendEvent event) {
@@ -343,6 +470,8 @@ public class Profile implements CoreProfile {
         this.exempt.handleExempts(event.getTimestamp());
 
         this.checkHolder.runChecks(event);
+
+        this.flushAlerts();
     }
 
     private boolean isDuplicateMovementPacket(PacketReceiveEvent event) {
@@ -488,9 +617,27 @@ public class Profile implements CoreProfile {
         this.checkHolder.registerAll();
     }
 
+    /**
+     * Publishes the next tick. Called by {@link me.arrow.tasks.TickTask} on the
+     * main thread; the packet thread only ever reads the published instance.
+     */
     public void handleTick(long currentTime) {
-        setTick(getTick() + 1);
+        this.tickState = this.tickState.next(currentTime);
+
         if (Config.Setting.DEBUG.getBoolean()) player.sendMessage("CurrentTime: " + currentTime);
+    }
+
+    /**
+     * The number of ticks this profile has been alive for.
+     *
+     * <p>{@code 0} while the instance is still being constructed: other field
+     * initializers (the {@link EventTimer}s) call this before {@code tickState}
+     * is assigned.</p>
+     */
+    public int getTick() {
+        final TickSnapshot state = this.tickState;
+
+        return state == null ? 0 : state.getTick();
     }
 
     public Exempt isExempt() {
@@ -643,7 +790,7 @@ public class Profile implements CoreProfile {
         try {
             ServerVersion serverVersion = PacketEvents.getAPI().getServerManager().getVersion();
             if (serverVersion.isNewerThanOrEquals(ServerVersion.V_1_9)) {
-                ItemStack chestplate = getPlayer().getInventory().getChestplate();
+                ItemStack chestplate = this.snapshot.getChestplate();
 
                 return chestplate != null &&
                         chestplate.getType() == Material.ELYTRA;
@@ -655,17 +802,36 @@ public class Profile implements CoreProfile {
     }
 
     public boolean isBedrockPlayer() {
+
+        Boolean cached = this.bedrockPlayer;
+
+        if (cached != null) return cached;
+
+        boolean bedrock = detectBedrockPlayer();
+
+        this.bedrockPlayer = bedrock;
+
+        return bedrock;
+    }
+
+    /**
+     * Floodgate and Geyser look the player up through their APIs. Checks ask this
+     * for every flagged packet, so the answer is detected once and cached.
+     */
+    private boolean detectBedrockPlayer() {
+
         if (Arrow.getInstance().isFloodgatePresent()) {
             FloodgateApi api = FloodgateApi.getInstance();
             if (api != null && api.isFloodgatePlayer(getUUID())) return true;
         }
+
         if (Arrow.getInstance().isGeyserPresent()) {
             try {
                 return GeyserApi.api().isBedrockPlayer(getUUID());
             } catch (Throwable ignored) {}
         }
 
-        return player.getName().contains(".");
+        return this.player != null && this.player.getName().contains(".");
     }
 
     public int getClientPPS() {

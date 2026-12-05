@@ -422,7 +422,7 @@ public class GravityUtility {
 
         // Vehicles
         if (profile.getExempt().isVehicle() || profile.isExempt().vehicle()
-                || (profile.getPlayer() != null && profile.getPlayer().isInsideVehicle())
+                || profile.getSnapshot().isInsideVehicle()
                 || profile.getVehicleData().getSinceVehicleTicks() < 3 + transTicks) {
             ChatUtils.debugExempt("vehicle", checkName);
             return true;
@@ -547,7 +547,7 @@ public class GravityUtility {
 
         // Compatibility
         if (Config.Setting.COMPATIBILITY.getBoolean() && profile.getPlayer() != null) {
-            ItemStack boots = profile.getPlayer().getInventory().getBoots();
+            ItemStack boots = profile.getSnapshot().getBoots();
             if (OtherUtility.itemContains(boots, "traveler") && data.isNearWall()) {
                 ChatUtils.debugExempt("travelerStep", checkName);
                 return true;

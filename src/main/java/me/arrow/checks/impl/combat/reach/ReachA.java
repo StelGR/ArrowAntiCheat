@@ -9,6 +9,7 @@ import com.github.retrooper.packetevents.wrapper.play.client.WrapperPlayClientIn
 import com.github.retrooper.packetevents.wrapper.play.client.WrapperPlayClientPlayerFlying;
 import me.arrow.Arrow;
 import me.arrow.core.check.annotation.Experimental;
+import me.arrow.core.check.BedrockTolerance;
 import me.arrow.core.check.CheckType;
 import me.arrow.checks.types.Check;
 import me.arrow.enums.MsgType;
@@ -69,6 +70,7 @@ public class ReachA extends Check {
     final List<PendingAttack> pendingAttacks = new ArrayList<>(4);
 
     final boolean USE_TRUST_FACTOR;
+    final double BEDROCK_TOLERANCE_MULTIPLIER;
 
     public ReachA(Profile profile) {
         super(profile, CheckType.REACH, "A", "Checks for entity reach");
@@ -82,6 +84,7 @@ public class ReachA extends Check {
         MAX_FORGIVING_VERTICAL_EXPAND = Checks.Setting.REACH_A_MAX_FORGIVING_VERTICAL_BOX_EXPAND.getDouble();
         MAX_REACH_TOLERANCE = Checks.Setting.REACH_A_MAX_REACH_TOLERANCE.getDouble();
         USE_TRUST_FACTOR = Checks.Setting.REACH_A_USE_TRUST_FACTOR.getBoolean();
+        BEDROCK_TOLERANCE_MULTIPLIER = BedrockTolerance.multiplier(Config.Setting.BEDROCK_TOLERANCE.getDouble());
     }
 
     @Override
@@ -254,7 +257,7 @@ public class ReachA extends Check {
 
         if (profile == null
                 || profile.getPlayer() == null
-                || !profile.getPlayer().isOnline()
+                || !profile.getSnapshot().isOnline()
                 || profile.shouldCancel()) {
             return;
         }
@@ -1190,7 +1193,19 @@ public class ReachA extends Check {
         int attackerPingTicks = getPingTicks(attacker);
         double tolerance = Math.max(0, attackerPingTicks - 6) * 0.001D;
 
-        return Math.min(MAX_REACH_TOLERANCE, tolerance);
+        return Math.min(maxReachTolerance(), tolerance);
+    }
+
+    /**
+     * Reach tolerance for this player. Bedrock and Geyser clients report their
+     * position with coarser input ticks, so their tolerance is scaled by
+     * {@code bedrock_tolerance} instead of flagging them constantly.
+     */
+    private double maxReachTolerance() {
+
+        if (!profile.isBedrockPlayer()) return MAX_REACH_TOLERANCE;
+
+        return BedrockTolerance.threshold(MAX_REACH_TOLERANCE, BEDROCK_TOLERANCE_MULTIPLIER);
     }
 
     private double getHorizontalBoxExpand(Profile target) {
@@ -1321,7 +1336,7 @@ public class ReachA extends Check {
         }
 
         try {
-            return profile.getPlayer() != null && profile.getPlayer().isSneaking();
+            return profile.getSnapshot().isSneaking();
         } catch (Throwable ignored) {
             return false;
         }

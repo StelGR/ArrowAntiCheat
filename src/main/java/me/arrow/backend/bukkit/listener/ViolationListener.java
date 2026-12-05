@@ -9,7 +9,8 @@ import com.github.retrooper.packetevents.wrapper.play.server.WrapperPlayServerCh
 import com.github.retrooper.packetevents.wrapper.play.server.WrapperPlayServerSystemChatMessage;
 import io.github.retrooper.packetevents.adventure.serializer.legacy.LegacyComponentSerializer;
 import me.arrow.Arrow;
-import me.arrow.api.events.AnticheatViolationEvent;
+import me.arrow.api.events.AlertBundle;
+import me.arrow.api.events.AlertBundleEvent;
 import me.arrow.api.events.VerboseEvent;
 import me.arrow.enums.MsgType;
 import me.arrow.enums.Permissions;
@@ -60,10 +61,125 @@ public class ViolationListener implements Listener {
         this.systemChatPackets = serverVersion.isNewerThanOrEquals(ServerVersion.V_1_19);
     }
 
+    /** Queues one alert for every check that flagged during the same packet. */
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
-    public void onViolation(AnticheatViolationEvent event) {
-        ViolationAlert alert = ViolationAlert.from(event);
-        this.plugin.getAlertManager().queueAlert(() -> processViolation(alert));
+    public void onAlertBundle(AlertBundleEvent event) {
+
+        AlertBundle bundle = event.getBundle();
+
+        if (bundle == null || bundle.size() == 0) return;
+
+        this.plugin.getAlertManager().queueAlert(() -> processAlertBundle(bundle));
+    }
+
+    private void processAlertBundle(AlertBundle bundle) {
+
+        Player punishedPlayer = bundle.getPlayer();
+
+        if (punishedPlayer == null || !punishedPlayer.isOnline()) {
+            return;
+        }
+
+        Profile punishedProfile = this.plugin.getProfileManager().getProfile(punishedPlayer);
+
+        if (punishedProfile == null) {
+            return;
+        }
+
+        if (bundle.size() == 1) {
+            processViolation(ViolationAlert.from(punishedPlayer, bundle.getEntries().get(0)));
+            return;
+        }
+
+        String playerName = punishedPlayer.getName();
+        String tps = String.valueOf(TickTask.getTPS());
+        String ping = String.valueOf(punishedProfile.getConnectionData().getTransPing());
+        String checks = bundle.describeChecks();
+        int vl = bundle.highestVl();
+        int maxVl = bundle.highestMaxVl();
+
+        punishedProfile.setLastFlaggedCheck(checks);
+
+        StringBuilder details = new StringBuilder();
+
+        for (AlertBundle.Entry entry : bundle.getEntries()) {
+            if (details.length() > 0) details.append('\n');
+
+            details.append(entry.getDisplayName())
+                    .append(" x").append(entry.getVl())
+                    .append('/').append(entry.getMaxVl());
+
+            if (!entry.getInformationTitle().isEmpty()) {
+                details.append(" - ").append(entry.getInformationTitle());
+            }
+        }
+
+        String information = details.toString();
+
+        this.plugin.getLogManager().addLogToQueue(new PlayerLog(
+                playerName,
+                punishedPlayer.getUniqueId().toString(),
+                checks + " x" + vl,
+                sanitizeForLog(playerName + " failed " + bundle.size() + " checks\n" + information)));
+
+        try {
+            VelocityAlertBridge.sendAlert(
+                    Config.Setting.SERVER_NAME.getString(),
+                    punishedPlayer.getUniqueId(),
+                    playerName,
+                    checks,
+                    "",
+                    vl,
+                    maxVl,
+                    ping,
+                    tps,
+                    MsgType.MAIN_THEME_COLOR.getMessage(),
+                    MsgType.SECOND_THEME_COLOR.getMessage()
+            );
+        } catch (Throwable ignored) {
+        }
+
+        // Single-check alerts keep the historical " x<vl>" suffix. Bundled alerts
+        // also show the effective (Bedrock-scaled) limit so staff can see it.
+        String vlSuffix = bundle.size() == 1
+                ? " x" + vl
+                : " x" + vl + "/" + maxVl;
+
+        String alertMessage = MsgType.PREFIX.getMessage()
+                + MsgType.MAIN_THEME_COLOR.getMessage() + playerName
+                + MsgType.SECOND_THEME_COLOR.getMessage() + " failed "
+                + MsgType.MAIN_THEME_COLOR.getMessage() + bundle.size()
+                + MsgType.SECOND_THEME_COLOR.getMessage() + " checks: "
+                + MsgType.MAIN_THEME_COLOR.getMessage() + checks
+                + MsgType.SECOND_THEME_COLOR.getMessage() + vlSuffix;
+
+        Component hoverComponent = legacy(format(information));
+        Component messageComponent = legacy(format(alertMessage))
+                .hoverEvent(HoverEvent.showText(hoverComponent))
+                .clickEvent(ClickEvent.runCommand("/tp " + playerName));
+
+        for (UUID staffId : this.plugin.getAlertManager().getPlayersWithAlerts()) {
+            Profile staffProfile = this.plugin.getProfileManager().getProfile(staffId);
+
+            if (staffProfile == null || !staffProfile.isAlerts()) continue;
+
+            Player staff = staffProfile.getPlayer();
+
+            if (staff == null || !staff.isOnline()
+                    || !staff.hasPermission(Permissions.ALERTS.getPermission())) {
+                continue;
+            }
+
+            sendChatPacket(staff, messageComponent);
+        }
+
+        if (Config.Setting.CHECK_SETTINGS_ALERT_CONSOLE.getBoolean()) {
+            OtherUtility.log(translate(alertMessage));
+        }
+
+        if (Config.Setting.WEBHOOK_ENABLED.getBoolean()) {
+            queueViolationWebhook(punishedPlayer, checks, "", false, vl, maxVl, ping, tps, information);
+        }
     }
 
     private void processViolation(ViolationAlert alert) {
@@ -758,18 +874,18 @@ public class ViolationListener implements Listener {
             this.experimental = experimental;
         }
 
-        private static ViolationAlert from(AnticheatViolationEvent event) {
+        private static ViolationAlert from(Player player, AlertBundle.Entry entry) {
             return new ViolationAlert(
-                    event.getPlayer(),
-                    event.getCheck() == null ? "" : event.getCheck(),
-                    event.getDescription() == null ? "" : event.getDescription(),
-                    String.valueOf(event.getCheckCategory()),
-                    event.getType() == null ? "" : event.getType(),
-                    event.getInformation() == null ? "" : event.getInformation(),
-                    event.getInformationTitle() == null ? "" : event.getInformationTitle(),
-                    event.getVl(),
-                    event.getMaxVl(),
-                    event.isExperimental()
+                    player,
+                    entry.getCheckName(),
+                    entry.getDescription(),
+                    String.valueOf(entry.getCategory()),
+                    entry.getCheckType(),
+                    entry.getInformation(),
+                    entry.getInformationTitle(),
+                    entry.getVl(),
+                    entry.getMaxVl(),
+                    entry.isExperimental()
             );
         }
     }

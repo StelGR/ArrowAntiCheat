@@ -98,7 +98,11 @@ public class TickTask implements Runnable {
 
         // Tick player profiles
         this.plugin.getProfileManager().getProfileMap().values()
-                .forEach(profile -> profile.handleTick(currentTimeMillis));
+                .forEach(profile -> {
+                    // Refresh the Bukkit state checks read, on the thread that owns the player.
+                    profile.refreshSnapshot();
+                    profile.handleTick(currentTimeMillis);
+                });
     }
 
     // ── TPS helpers ──────────────────────────────────────────────────────

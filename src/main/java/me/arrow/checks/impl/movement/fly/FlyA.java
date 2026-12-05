@@ -67,7 +67,7 @@ public class FlyA extends Check {
                 int clientAirTicks = movementData.getClientAirTicks();
 
                 double deltaY = movementData.getDeltaY();
-                double fallDistance = profile.getPlayer().getFallDistance();
+                double fallDistance = profile.getSnapshot().getFallDistance();
                 double deltaXZ = movementData.getDeltaXZ();
                 boolean inAir = movementData.isCustomInAir();
                 boolean serverGround = movementData.isServerGround();
@@ -328,7 +328,7 @@ public class FlyA extends Check {
         if (exempt("recentBubble", movementData.getSinceBubbleTicks() < 15 + profile.getConnectionData().getClientTickTrans())) return true;
 //        if (exempt("recentWater", movementData.getSinceNearWaterTicks() < 8 + (profile.getConnectionData().getClientTickTrans() * 2))) return true;
 
-        if (profile.getPlayer().isDead()) {
+        if (profile.getSnapshot().isDead()) {
             ChatUtils.debugExempt("notAlive(Dead)", "FlyA");
             return true;
         }

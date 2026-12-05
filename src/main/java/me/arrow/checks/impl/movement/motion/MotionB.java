@@ -50,7 +50,7 @@ public class MotionB extends Check {
                 if (exempt("onSlime", movementData.isOnSlime())) { resetBuffers(); return; }
                 if (exempt("nearShulker", movementData.isNearShulker())) { resetBuffers(); return; }
                 if (exempt("nearShulkerBox", movementData.isNearShulkerBox())) { resetBuffers(); return; }
-                if (exempt("insideVehicle", profile.getPlayer().isInsideVehicle())) { resetBuffers(); return; }
+                if (exempt("insideVehicle", profile.getSnapshot().isInsideVehicle())) { resetBuffers(); return; }
                 //if (exempt("onBoat", movementData.isOnBoat())) { resetBuffers(); return; }
                 //if (exempt("nearBoat", movementData.isNearBoat())) { resetBuffers(); return; }
                 if (exempt("predictUpwards", movementData.getSincePredictUpwardsTicks() < 10)) { resetBuffers(); return; }
@@ -70,7 +70,7 @@ public class MotionB extends Check {
 
                 if (exempt("underPlace", profile.getActionData().getLastConfirmedUnderPlaceTicks() < 5 + (profile.getConnectionData().getClientTickTrans() * 2))) return;
 
-                double locationY = profile.getPlayer().getLocation().getY();
+                double locationY = profile.getSnapshot().getLocation().getY();
 
                 double deltaY = movementData.getDeltaY();
                 double locationDeltaY = locationY - this.lastLocationY;
@@ -86,7 +86,7 @@ public class MotionB extends Check {
                 }
                 boolean serverGround = movementData.isServerGround();
                 boolean clientGround = movementData.isOnGround();
-                double fallDistance = profile.getPlayer().getFallDistance();
+                double fallDistance = profile.getSnapshot().getFallDistance();
 
                 if (deltaY != 0)
                     verbose(this.getClass().getSimpleName(), buffer2, 4, MsgType.MAIN_THEME_COLOR.getMessage() + "* Verbose (2)" +

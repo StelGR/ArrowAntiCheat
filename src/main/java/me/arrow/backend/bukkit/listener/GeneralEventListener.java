@@ -51,6 +51,18 @@ public class GeneralEventListener implements Listener {
 
     private final CoreEventProcessor coreEvents = new CoreEventProcessor();
 
+    /**
+     * Death, respawn and teleport change state that checks read from the
+     * packet thread. Refresh the snapshot here so those flags do not lag a tick.
+     */
+    private static void refreshSnapshot(Player player) {
+        if (player == null) return;
+        Arrow arrow = Arrow.getInstance();
+        if (arrow == null || arrow.getProfileManager() == null) return;
+        Profile profile = arrow.getProfileManager().getProfile(player);
+        if (profile != null) profile.refreshSnapshot();
+    }
+
     @EventHandler(priority = EventPriority.MONITOR)
     public void onInteract(PlayerInteractEvent event) {
         this.processEvent(event);
@@ -59,11 +71,13 @@ public class GeneralEventListener implements Listener {
     @EventHandler(priority = EventPriority.MONITOR)
     public void onDamage(EntityDamageEvent event) {
         this.processEvent(event);
+        refreshSnapshot(event.getEntity() instanceof Player ? (Player) event.getEntity() : null);
     }
 
     @EventHandler(priority = EventPriority.MONITOR)
     public void onTeleport(PlayerTeleportEvent event) {
         this.processEvent(event);
+        refreshSnapshot(event.getPlayer());
     }
 
     @EventHandler(priority = EventPriority.MONITOR)
@@ -131,11 +145,13 @@ public class GeneralEventListener implements Listener {
     @EventHandler(priority = EventPriority.MONITOR)
     public void onRespawn(PlayerRespawnEvent event) {
         this.processEvent(event);
+        refreshSnapshot(event.getPlayer());
     }
 
     @EventHandler(priority = EventPriority.MONITOR)
     public void onDeath(PlayerDeathEvent event) {
         this.processEvent(event);
+        refreshSnapshot(event.getEntity());
     }
 
     @EventHandler(priority = EventPriority.MONITOR)

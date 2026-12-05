@@ -91,7 +91,7 @@ public class BadPacketsF extends Check {
 
     private boolean isExempt() {
         if (profile == null) return true;
-        if (profile.getPlayer() == null || !profile.getPlayer().isOnline()) return true;
+        if (!profile.getSnapshot().isOnline()) return true;
         if (profile.getTick() < 60) return true;
         if (profile.shouldCancel()) return true;
         if (profile.isExempt().isTeleports()) return true;

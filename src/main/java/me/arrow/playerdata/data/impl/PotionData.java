@@ -94,7 +94,7 @@ public class PotionData implements Data {
         }
 
         try {
-            for (PotionEffect effect : profile.getPlayer().getActivePotionEffects()) {
+            for (PotionEffect effect : profile.getSnapshot().getPotionEffects()) {
                 if (effect == null) {
                     continue;
                 }

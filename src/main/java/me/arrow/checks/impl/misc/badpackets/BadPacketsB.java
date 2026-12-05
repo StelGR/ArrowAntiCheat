@@ -35,7 +35,7 @@ public class BadPacketsB extends Check {
         } else if (event.getPacketType().equals(PacketType.Play.Client.PLAYER_POSITION) || event.getPacketType().equals(PacketType.Play.Client.PLAYER_POSITION_AND_ROTATION)) {
             if (sent) {
                 if (ticks++ > 3.0D) {
-                    if (profile.getPlayer().getVehicle() == null && !profile.getPlayer().isInsideVehicle()) {
+                    if (profile.getSnapshot().getVehicle() == null && !profile.getSnapshot().isInsideVehicle()) {
                         if (++buffer > 5.0D) {
                             fail("Sent vehicle packet without being in a vehicle", "(No Debug Provided)");
                         }
@@ -51,8 +51,8 @@ public class BadPacketsB extends Check {
         else if (event.getPacketType().equals(PacketType.Play.Client.PLAYER_ABILITIES)) {
             WrapperPlayClientPlayerAbilities abilitiesPacket = new WrapperPlayClientPlayerAbilities(event);
             if (abilitiesPacket.isFlying()
-                    && !profile.getPlayer().isFlying()
-                    && !profile.getPlayer().getAllowFlight()
+                    && !profile.getSnapshot().isFlying()
+                    && !profile.getSnapshot().isAllowFlight()
                     && profile.getTick() > 60) {
                 if (++buffer > 5.0D) {
                     //profile.getMovementData().getSetbackProcessor().causeSetBack(getFullCheckName());

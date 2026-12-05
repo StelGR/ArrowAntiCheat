@@ -62,7 +62,7 @@ public class SpeedB extends Check {
         double lastDeltaXZ = Math.hypot(lastDeltaX, lastDeltaZ);
 
         if (exempt("cancelled", profile.shouldCancel())) { resetMovement(deltaX, deltaZ); return; }
-        if (exempt("dead", profile.getPlayer().isDead())) { resetMovement(deltaX, deltaZ); return; }
+        if (exempt("dead", profile.getSnapshot().isDead())) { resetMovement(deltaX, deltaZ); return; }
         if (exempt("notRespawned", !profile.isExempt().isRespawned())) { resetMovement(deltaX, deltaZ); return; }
         if (exempt("teleports", movementData.getSinceTeleportTicks() <= 2 || profile.isExempt().isTeleports())) { resetMovement(deltaX, deltaZ); return; }
         if (exempt("vehicle", profile.isExempt().vehicle())) { resetMovement(deltaX, deltaZ); return; }
@@ -447,7 +447,7 @@ public class SpeedB extends Check {
                 forceSprint = movementSpeedSP * forceConstant / (rawFriction * rawFriction * rawFriction);
             }
 
-            boolean serverSprinting = profile.getPlayer().isSprinting();
+            boolean serverSprinting = profile.getSnapshot().isSprinting();
             boolean sprintStateMismatch = sprinting
                     && !serverSprinting
                     && Math.abs(movementSpeed - 0.1F) <= 0.001F;
@@ -705,8 +705,8 @@ public class SpeedB extends Check {
         MovementData movementData = profile.getMovementData();
 
         if (velocity) return "velocity";
-        if (profile.getPlayer().getGameMode() == org.bukkit.GameMode.SPECTATOR) return "spectator";
-        if (profile.getPlayer().isFlying()) return "flying";
+        if (profile.getSnapshot().getGameMode() == org.bukkit.GameMode.SPECTATOR) return "spectator";
+        if (profile.getSnapshot().isFlying()) return "flying";
         if (!profile.isExempt().isRespawned()) return "notRespawned";
         if (profile.isExempt().vehicle()) return "vehicle";
         if (movementData.getSinceTeleportTicks() <= 2 || profile.isExempt().isTeleports()) return "teleport";

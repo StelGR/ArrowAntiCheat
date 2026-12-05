@@ -215,7 +215,7 @@ public class ScaffoldB extends Check {
         } catch (Throwable ignored) {
         }
 
-        if (profile.getPlayer().isInsideVehicle() || profile.getPlayer().getAllowFlight()) {
+        if (profile.getSnapshot().isInsideVehicle() || profile.getSnapshot().isAllowFlight()) {
             return false;
         }
 

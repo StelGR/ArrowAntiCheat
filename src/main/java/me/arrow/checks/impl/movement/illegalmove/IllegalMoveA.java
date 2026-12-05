@@ -118,8 +118,7 @@ public class IllegalMoveA extends Check {
                 if (movementData.isNearShelfMushroom()) return;
 
                 if (Config.Setting.COMPATIBILITY.getBoolean()) {
-                    PlayerInventory inventory = profile.getPlayer().getInventory();
-                    ItemStack boots = inventory.getBoots();
+                    ItemStack boots = profile.getSnapshot().getBoots();
 
                     if (OtherUtility.itemContains(boots, "traveler")) {
                         stepHeight += movementData.isNearFence() ? 1.0D : 0.6D;

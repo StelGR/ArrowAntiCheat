@@ -96,8 +96,7 @@ public class MotionA extends Check {
                 if (isExempt(movementData)) return;
 
                 if (Config.Setting.COMPATIBILITY.getBoolean()) {
-                    PlayerInventory inventory = profile.getPlayer().getInventory();
-                    ItemStack boots = inventory.getBoots();
+                    ItemStack boots = profile.getSnapshot().getBoots();
 
                     if (OtherUtility.itemContains(boots, "traveler")) {
                         motion += 0.5D;
@@ -166,7 +165,7 @@ public class MotionA extends Check {
         if (exempt("notRespawned", !profile.isExempt().isRespawned())) return true;
         if (exempt("underPlace", profile.getActionData().hasRecentConfirmedUnderPlace(6 + (profile.getConnectionData().getClientTickTrans() * 2)))) return true;
         if (exempt("slimeBounce", profile.isBouncingOnSlime())) return true;
-        if (exempt("insideVehicle", profile.getPlayer().isInsideVehicle() || profile.getVehicleData().getSinceVehicleTicks() <= 4)) return true;
+        if (exempt("insideVehicle", profile.getSnapshot().isInsideVehicle() || profile.getVehicleData().getSinceVehicleTicks() <= 4)) return true;
         if (exempt("nearWater", movementData.isNearWater())) return true;
         if (exempt("nearLava", movementData.isNearLava())) return true;
         if (exempt("nearWebs", movementData.isNearWebs())) return true;

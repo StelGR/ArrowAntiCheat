@@ -3,6 +3,7 @@ package me.arrow.checks.types;
 import lombok.Getter;
 import lombok.Setter;
 import me.arrow.Arrow;
+import me.arrow.api.events.AlertBundle;
 import me.arrow.api.events.AnticheatViolationEvent;
 import me.arrow.api.events.VerboseEvent;
 import me.arrow.checks.impl.suspicion.Suspicion;
@@ -10,6 +11,7 @@ import me.arrow.core.check.annotation.Development;
 import me.arrow.core.check.annotation.Experimental;
 import me.arrow.core.check.CheckCategory;
 import me.arrow.core.check.CheckMode;
+import me.arrow.core.check.BedrockTolerance;
 import me.arrow.core.check.CheckType;
 import me.arrow.checks.impl.misc.timer.*;
 import me.arrow.checks.impl.movement.ground.GroundC;
@@ -49,6 +51,8 @@ public abstract class AbstractCheck {
     private final CheckCategory checkCategory;
 
     private final boolean development;
+    /** Bedrock tolerance multiplier, read once per check instead of per flag. */
+    private final double bedrockMultiplier;
     @Setter
     @Getter
     private int vl = 1;
@@ -65,6 +69,7 @@ public abstract class AbstractCheck {
         this.checkName = check.getCheckName();
         this.checkType = type;
         this.description = description;
+        this.bedrockMultiplier = BedrockTolerance.multiplier(Config.Setting.BEDROCK_TOLERANCE.getDouble());
 
         final CommentedFileConfiguration config = Arrow.getInstance().getChecks();
         final String checkName = this.checkName;
@@ -168,7 +173,16 @@ public abstract class AbstractCheck {
 
         if (p == null) return;
 
-        AnticheatViolationEvent violationEvent = new AnticheatViolationEvent(
+        final int effectiveMaxVl = effectiveMaxVl();
+        final int flagVl = this.vl++;
+
+        /*
+         * Cancelling this event still vetoes the flag, exactly as before: the
+         * violation level is rolled back and the punishment below is skipped. The
+         * flag is only added to the packet's alert bundle when it survives, so
+         * staff still get one alert per packet instead of one per check.
+         */
+        final AnticheatViolationEvent violationEvent = new AnticheatViolationEvent(
                 p,
                 this.checkName,
                 this.description,
@@ -176,8 +190,8 @@ public abstract class AbstractCheck {
                 this.checkType,
                 verboseTitle,
                 verboseInfo,
-                this.vl++,
-                this.maxVl,
+                flagVl,
+                effectiveMaxVl,
                 this.experimental);
 
         if (!PlatformBackend.get().isFabric()) {
@@ -190,6 +204,17 @@ public abstract class AbstractCheck {
                 return;
             }
         }
+
+        profile.recordAlert(new AlertBundle.Entry(
+                this.checkName,
+                this.checkType,
+                this.description,
+                verboseTitle,
+                verboseInfo,
+                getCategory(),
+                flagVl,
+                effectiveMaxVl,
+                this.experimental));
 
         if (Config.Setting.TEST_SERVER_MODE_ENABLED.getBoolean()) {
             this.maxVl = 1000;
@@ -210,8 +235,9 @@ public abstract class AbstractCheck {
 
 
 
-        if (this.vl > this.maxVl
+        if (this.vl > effectiveMaxVl
                 && Config.Setting.PUNISH_ENABLED.getBoolean()
+                && !Config.Setting.PUNISH_DRY_RUN.getBoolean()
                 && isCanPunish()
                 && getPunishMode().equals("BAN")
                 && !profile.isBanned()
@@ -252,8 +278,9 @@ public abstract class AbstractCheck {
                 if (Config.Setting.DEBUG.getBoolean()) OtherUtility.log("Ban Animation finished");
             }
         }
-        else if (this.vl > this.maxVl
+        else if (this.vl > effectiveMaxVl
                 && Config.Setting.PUNISH_ENABLED.getBoolean()
+                && !Config.Setting.PUNISH_DRY_RUN.getBoolean()
                 && isCanPunish()
                 && getPunishMode().equals("KICK")
                 && !profile.isBanned()
@@ -266,6 +293,18 @@ public abstract class AbstractCheck {
             this.vl = 1;
             this.buffer = 0;
         }
+    }
+
+    /**
+     * Violation level limit for this player. Bedrock and Geyser clients report
+     * movement with coarse input ticks, so they are allowed more flags before a
+     * punishment; the multiplier is {@code bedrock_tolerance}.
+     */
+    protected int effectiveMaxVl() {
+
+        if (!profile.isBedrockPlayer()) return this.maxVl;
+
+        return BedrockTolerance.maxVl(this.maxVl, this.bedrockMultiplier);
     }
 
     public void verbose(String verbosingClass, double bufferCurrent, double maxBuffer, String data) {
@@ -323,6 +362,21 @@ public abstract class AbstractCheck {
 
     public void resetBuffer() {
         this.buffer = 0;
+    }
+
+    private int failureCount;
+
+    /**
+     * Records that {@code handle()} threw for this check. {@code CheckHolder}
+     * disables a check once repeated failures make it unreliable, so a broken
+     * check is visible instead of silently skipping every packet.
+     */
+    public void noteFailure() {
+        this.failureCount++;
+    }
+
+    public int getFailureCount() {
+        return this.failureCount;
     }
 
     protected double getBuffer() {

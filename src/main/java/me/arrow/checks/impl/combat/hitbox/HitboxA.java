@@ -235,9 +235,9 @@ public class HitboxA extends Check {
                 || target.isExempt().isTeleports()
                 || attacker.getMovementData() == null
                 || target.getMovementData() == null
-                || attacker.getPlayer().isInsideVehicle()
-                || target.getPlayer().isInsideVehicle()
-                || target.getPlayer().isDead()) {
+                || attacker.getSnapshot().isInsideVehicle()
+                || target.getSnapshot().isInsideVehicle()
+                || target.getSnapshot().isDead()) {
             return true;
         }
 

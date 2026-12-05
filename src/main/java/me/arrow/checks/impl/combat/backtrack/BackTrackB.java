@@ -241,7 +241,7 @@ public class BackTrackB extends Check {
             return true;
         }
 
-        if (profile.getPlayer().isInsideVehicle()) {
+        if (profile.getSnapshot().isInsideVehicle()) {
             return true;
         }
 

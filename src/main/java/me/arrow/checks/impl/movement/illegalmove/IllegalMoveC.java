@@ -55,7 +55,7 @@ public class IllegalMoveC extends Check {
             if (exempt("cancelled", profile.shouldCancel())) { resetBuffers(); return; }
             if (exempt("teleports", movementData.getSinceTeleportTicks() <= 2 || profile.isExempt().isTeleports())) { resetBuffers(); return; }
             if (exempt("gliding", movementData.isGlidingOrRecentlyGlided(30))) { resetBuffers(); return; }
-            if (exempt("dead", profile.getPlayer().isDead())) { resetBuffers(); return; }
+            if (exempt("dead", profile.getSnapshot().isDead())) { resetBuffers(); return; }
 //            if (exempt("onBoat", movementData.isOnBoat())) { resetBuffers(); return; }
 //            if (exempt("nearBoat", movementData.isNearBoat())) { resetBuffers(); return; }
             if (exempt("nearWater", movementData.isNearWater())) { resetBuffers(); return; }
@@ -76,7 +76,7 @@ public class IllegalMoveC extends Check {
             boolean isLastSprinting = actionData.isLastSprinting();
             boolean isLastLastSprinting = actionData.isLastLastSprinting();
 
-            double fallDistance = profile.getPlayer().getFallDistance();
+            double fallDistance = profile.getSnapshot().getFallDistance();
             boolean nearWall = movementData.isNearWall();
 
             double baseAirLimit = 0.221D;
@@ -115,7 +115,7 @@ public class IllegalMoveC extends Check {
                     && !isLastLastSprinting
                     && !nearWall
                     && !velocityActive
-                    && !profile.getPlayer().isInsideVehicle()
+                    && !profile.getSnapshot().isInsideVehicle()
                     && actionData.getSinceLastSprintingTicks() > 20;
 
             if (isGround) {

@@ -3,6 +3,7 @@ package me.arrow.utils.custom;
 import lombok.Getter;
 import lombok.Setter;
 import me.arrow.managers.profile.Profile;
+import me.arrow.playerdata.PlayerSnapshot;
 import me.arrow.playerdata.data.impl.MovementData;
 import org.bukkit.GameMode;
 
@@ -35,9 +36,12 @@ public class Exempt {
 
         //Example
         this.movement = movementData.getDeltaXZ() == 0D && movementData.getDeltaY() == 0D;
-        this.vehicle = profile.getPlayer().isInsideVehicle() || profile.getPlayer().getVehicle() != null;
-        this.dead = profile.getPlayer().isDead();
-        this.flight = profile.getPlayer().isFlying() || profile.getPlayer().getAllowFlight() || profile.getPlayer().getGameMode().equals(GameMode.SPECTATOR) || profile.getPlayer().getGameMode().equals(GameMode.CREATIVE);
+        PlayerSnapshot state = profile.getSnapshot();
+
+        this.vehicle = state.isInsideVehicle() || state.getVehicle() != null;
+        this.dead = state.isDead();
+        this.flight = state.isFlying() || state.isAllowFlight()
+                || state.getGameMode() == GameMode.SPECTATOR || state.getGameMode() == GameMode.CREATIVE;
 
         this.respawned = profile.getSinceDeathTimer().passed();
 

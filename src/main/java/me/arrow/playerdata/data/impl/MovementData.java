@@ -430,7 +430,7 @@ public class MovementData implements Data {
             profile.getPlayer().sendMessage(OtherUtility.translate("Bouncing on Slime: &c" + profile.isBouncingOnSlime()));
         }
 
-        if (profile.getPlayer().isFlying()) {
+        if (profile.getSnapshot().isFlying()) {
             profile.getLastFlightToggleTimer().reset();
         }
 
@@ -510,7 +510,7 @@ public class MovementData implements Data {
                     && !nearPowderSnow
 //                    && !insideLiquid
                     && !profile.shouldCancel()
-                    && !profile.getPlayer().isInsideVehicle()
+                    && !profile.getSnapshot().isInsideVehicle()
                     && !isNearBoat()
                     && !isOnBoat()
                     && !nearWebs
@@ -1128,7 +1128,7 @@ public class MovementData implements Data {
             //conditions
 
             boolean exempt = (isNearLava() || isNearWater() || isNearWebs())
-                    || profile.getPlayer().isInsideVehicle();
+                    || profile.getSnapshot().isInsideVehicle();
 
             boolean riptiding = profile.getPredictionData().isRiptiding() || Arrow.getInstance()
                     .getNmsManager()
@@ -1185,7 +1185,7 @@ public class MovementData implements Data {
             serverAirTicks = isServerGround() ? 0 : serverAirTicks + 1;
             serverGroundTicksPlus = isServerGround() ? serverGroundTicksPlus + 1 : 0;
 
-            if (profile.getPlayer().isInsideVehicle()) {
+            if (profile.getSnapshot().isInsideVehicle()) {
                 if (profile.getVehicleData().getVehicleTicks() < 20) {
                     profile.getVehicleData().setVehicleTicks(profile.getVehicleData().getVehicleTicks() + 1);
                 }

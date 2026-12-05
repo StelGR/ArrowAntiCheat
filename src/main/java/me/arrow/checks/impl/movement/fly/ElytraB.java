@@ -46,7 +46,7 @@ public class ElytraB extends Check {
         Vector move = new Vector(data.getDeltaX(), 0.0D, data.getDeltaZ());
         boolean invalidState = profile.shouldCancel()
                 || profile.getPlayer() == null
-                || profile.getPlayer().isDead()
+                || profile.getSnapshot().isDead()
                 || !profile.isWearingFunctionalElytra()
                 || profile.isExempt().isTeleports()
                 || profile.isExempt().vehicle()

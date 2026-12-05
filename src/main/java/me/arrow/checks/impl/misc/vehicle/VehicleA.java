@@ -51,7 +51,7 @@ public class VehicleA extends Check {
             return;
         }
 
-        if (profile.getPlayer() == null || !profile.getPlayer().isInsideVehicle()) {
+        if (!profile.getSnapshot().isInsideVehicle()) {
             syncState();
             return;
         }
@@ -60,7 +60,7 @@ public class VehicleA extends Check {
             return;
         }
 
-        final Entity vehicle = profile.getPlayer().getVehicle();
+        final Entity vehicle = profile.getSnapshot().getVehicle();
         if (!isBoat(vehicle) && !isMinecart(vehicle) && !(vehicle instanceof LivingEntity)) {
             syncState();
             return;
@@ -482,7 +482,7 @@ public class VehicleA extends Check {
     }
 
     private void syncState() {
-        final Entity vehicle = profile.getPlayer() != null ? profile.getPlayer().getVehicle() : null;
+        final Entity vehicle = profile.getSnapshot().getVehicle();
         if (vehicle == null) {
             trackedVehicleId = null;
             lastVehicleLocation = null;

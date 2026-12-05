@@ -125,7 +125,7 @@ public class VelocityB extends Check {
 
     private void captureVelocityPacket(PacketSendEvent event) {
         WrapperPlayServerEntityVelocity wrapper = new WrapperPlayServerEntityVelocity(event);
-        if (wrapper.getEntityId() != profile.getPlayer().getEntityId()) {
+        if (wrapper.getEntityId() != profile.getSnapshot().getEntityId()) {
             return;
         }
 
@@ -242,7 +242,7 @@ public class VelocityB extends Check {
             return;
         }
 
-        if (profile.getPlayer() == null || !profile.getPlayer().isOnline() || profile.getMovementData() == null || profile.getVelocityData() == null) {
+        if (!profile.getSnapshot().isOnline() || profile.getMovementData() == null || profile.getVelocityData() == null) {
             resetState();
             clearPacketCombatState();
             return;
@@ -369,7 +369,7 @@ public class VelocityB extends Check {
         double p = dClientKb / dKb * 100.0D;
         double minPtc = 99.99D;
 
-        if (profile.getPlayer().getMaximumNoDamageTicks() < 10) {
+        if (profile.getSnapshot().getMaximumNoDamageTicks() < 10) {
             minPtc -= 20.0D;
         }
 
@@ -496,7 +496,7 @@ public class VelocityB extends Check {
         return !movementData.isNearWebs()
                 && !this.wasInWeb
                 && movementData.getSinceGlidingTicks() != 0
-                && !profile.getPlayer().isInsideVehicle()
+                && !profile.getSnapshot().isInsideVehicle()
                 && this.sinceSneakEdge > 5
                 && movementData.getSinceTeleportTicks() > 0
                 && this.sinceClimbable > 5

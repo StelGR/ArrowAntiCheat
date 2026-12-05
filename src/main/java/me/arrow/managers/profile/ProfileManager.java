@@ -6,6 +6,7 @@ import me.arrow.files.Config;
 import me.arrow.backend.bukkit.listener.ClientBrandListener;
 import me.arrow.managers.Initializer;
 import me.arrow.utils.TaskUtils;
+import me.arrow.utils.customutils.OtherUtility;
 import me.arrow.backend.bukkit.PlatformBackend;
 import org.bukkit.configuration.file.FileConfiguration;
 import org.bukkit.configuration.file.YamlConfiguration;
@@ -36,7 +37,16 @@ public class ProfileManager implements Initializer {
         PlatformBackend.get().getServer().getOnlinePlayers()
                 .stream()
                 .filter(player -> player != null && player.isOnline())
-                .forEach(this::createProfile);
+                .forEach(player -> {
+                    try {
+                        this.createProfile(player);
+                    } catch (Throwable failure) {
+                        OtherUtility.log("ProfileManager failed to create profile for "
+                                + (player == null ? "Unknown" : player.getName()) + ": " + failure);
+                        me.arrow.managers.errors.ErrorMonitor.report("ProfileManager", "create-profile", failure,
+                                "player=" + (player == null ? "Unknown" : player.getName()));
+                    }
+                });
     }
 
     public synchronized void createProfile(Player player) {
@@ -45,7 +55,16 @@ public class ProfileManager implements Initializer {
 
         if (this.profiles.containsKey(uuid)) return;
 
-        Profile profile = new Profile(player);
+        Profile profile;
+        try {
+            profile = new Profile(player);
+        } catch (Throwable failure) {
+            OtherUtility.log("ProfileManager failed to create profile for "
+                    + (player == null ? "Unknown" : player.getName()) + ": " + failure);
+            me.arrow.managers.errors.ErrorMonitor.report("ProfileManager", "create-profile", failure,
+                    "player=" + (player == null ? "Unknown" : player.getName()));
+            return;
+        }
         String pendingBrand = ClientBrandListener.consumePendingBrand(uuid);
         if (pendingBrand != null) {
             profile.setClient(pendingBrand);

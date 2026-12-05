@@ -211,7 +211,7 @@ public class AimG extends Check {
                 && !profile.isCrawling()
                 && !profile.isSleeping()
                 && !profile.isExempt().isTeleports()
-                && !profile.getPlayer().isInsideVehicle()
+                && !profile.getSnapshot().isInsideVehicle()
                 && rotation.getRotationsAfterTeleport() > 5
                 && profile.getActionData().getGameMode() != GameMode.CREATIVE
                 && profile.getActionData().getGameMode() != GameMode.SPECTATOR;

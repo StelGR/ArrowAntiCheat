@@ -7,6 +7,7 @@ import me.arrow.core.check.CheckType;
 import me.arrow.checks.types.Check;
 import me.arrow.enums.MsgType;
 import me.arrow.managers.profile.Profile;
+import me.arrow.playerdata.PlayerSnapshot;
 import me.arrow.playerdata.data.impl.ActionData;
 import me.arrow.playerdata.data.impl.MovementData;
 import me.arrow.playerdata.data.impl.PredictionData;
@@ -65,7 +66,7 @@ public class NoSlowdown extends Check {
     }
 
     public void NoSlowA(MovementData movementData, ActionData actionData, PredictionData predictionData) {
-        boolean invalid1 = profile.getPlayer().getFoodLevel() < 4 && actionData.isSprinting();
+        boolean invalid1 = profile.getSnapshot().getFoodLevel() < 4 && actionData.isSprinting();
 
         if (invalid1) fail("Sprinting while hungry", "(No Debug Information)");
     }
@@ -105,6 +106,8 @@ public class NoSlowdown extends Check {
     }
 
     public void NoSlowD(MovementData movementData, ActionData actionData, PredictionData predictionData) {
+
+        PlayerSnapshot state = profile.getSnapshot();
         if (exempt("gliding", profile.getMovementData().isGlidingOrRecentlyGlided(20))) return;
 
         boolean invalid2 = (predictionData.isUseItem() || predictionData.isUseShield())
@@ -113,10 +116,10 @@ public class NoSlowdown extends Check {
                 && actionData.isLastLastSprinting()) ? movementData.getDeltaXZ() > 0.08 : movementData.getDeltaXZ() > 0.062)
                 && movementData.getClientGroundTicks() > 7
                 && usageTicks > 15
-                && ((MaterialType.isMaterial(profile.getPlayer().getInventory().getItemInMainHand().getType().name(), MaterialType.SHIELD)
-                || MaterialType.isMaterial(profile.getPlayer().getInventory().getItemInMainHand().getType().name(), MaterialType.BOW))
-                || (MaterialType.isMaterial(profile.getPlayer().getInventory().getItemInOffHand().getType().name(), MaterialType.SHIELD)
-                || MaterialType.isMaterial(profile.getPlayer().getInventory().getItemInOffHand().getType().name(), MaterialType.BOW)));
+                && ((MaterialType.isMaterial(state.getMainHand().getType().name(), MaterialType.SHIELD)
+                || MaterialType.isMaterial(state.getMainHand().getType().name(), MaterialType.BOW))
+                || (MaterialType.isMaterial(state.getOffHand().getType().name(), MaterialType.SHIELD)
+                || MaterialType.isMaterial(state.getOffHand().getType().name(), MaterialType.BOW)));
 
         if (invalid2) {
             actionData.getDesync().fix(DesyncType.BLOCKING);

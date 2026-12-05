@@ -150,7 +150,7 @@ public class MovementMath {
         // Bukkit's state still differs from the just-received entity action
         // for that transition, which is the same ambiguous frame.
         try {
-            bruteforceSprint |= profile.getPlayer().isSprinting() != actionData.isSprinting();
+            bruteforceSprint |= profile.getSnapshot().isSprinting() != actionData.isSprinting();
         } catch (Throwable ignored) {
         }
         org.bukkit.util.Vector velocity = profile.getVelocityData().isTakingVelocity()

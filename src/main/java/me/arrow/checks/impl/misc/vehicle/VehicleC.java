@@ -31,7 +31,7 @@ public class VehicleC extends Check {
     public void handle(PacketReceiveEvent event) {
         if (!OtherUtility.isFlying(event.getPacketType())) return;
 
-        Entity vehicle = profile.getPlayer() == null ? null : profile.getPlayer().getVehicle();
+        Entity vehicle = profile.getSnapshot().getVehicle();
         VehicleData data = profile.getVehicleData();
         MovementData movement = profile.getMovementData();
         boolean boat = VehicleSupport.isBoat(vehicle);

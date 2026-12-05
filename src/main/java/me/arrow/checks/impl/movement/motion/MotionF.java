@@ -39,7 +39,7 @@ public class MotionF extends Check {
             VelocityData velocityData = profile.getVelocityData();
 
             if (exempt("cancelled", profile.shouldCancel())) return;
-            if (exempt("dead", profile.getPlayer().isDead())) return;
+            if (exempt("dead", profile.getSnapshot().isDead())) return;
             if (exempt("notRespawned", !profile.isExempt().isRespawned())) return;
             if (exempt("teleports", movementData.getSinceTeleportTicks() <= 2 || profile.isExempt().isTeleports())) return;
             if (exempt("slimeBounce", profile.isBouncingOnSlime())) return;
@@ -47,7 +47,7 @@ public class MotionF extends Check {
             if (exempt("verticalVelocity", velocityData.getTotalVerticalVelocity() > 0)) return;
             if (exempt("gliding", movementData.isGlidingOrRecentlyGlided(30))) return;
 
-            if (exempt("insideVehicle", profile.getPlayer().isInsideVehicle())) return;
+            if (exempt("insideVehicle", profile.getSnapshot().isInsideVehicle())) return;
 
             double deltaY = movementData.getDeltaY();
             double lastDeltaY = movementData.getLastDeltaY();

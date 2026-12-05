@@ -639,7 +639,7 @@ public class Checks implements Initializer {
         NOSLOWDOWN_A_PUNISH_MODE("NoSlowdownA.punish.mode", "KICK", "What punish mode should we use for this check (KICK or BAN)"),
         NOSLOWDOWN_A_MAX_VL("NoSlowdownA.punish.vl", 15, "The maximum violation amount a player needs to reach in order to get punished"),
 
-        SUSPICION("Suspicion.enabled", true, "Should we enable this module?"),
+        SUSPICION("Suspicion.enabled", false, "Should we enable this module?", "Requires neural.server_url; enabling sends player data to that server."),
         SUSPICION_PUNISH("Suspicion.punish", "", "Punishment settings"),
         SUSPICION_PUNISH_ENABLED("Suspicion.punish.enabled", false, "Should punishments be enabled for this check?"),
         SUSPICION_PUNISH_MODE("Suspicion.punish.mode", "KICK", "What punish mode should we use for this check (KICK or BAN)"),

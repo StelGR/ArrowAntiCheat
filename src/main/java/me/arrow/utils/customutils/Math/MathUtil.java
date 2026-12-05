@@ -7,6 +7,7 @@ import me.arrow.utils.custom.PotionType;
 import me.arrow.utils.customutils.PlayerLocation;
 import me.arrow.utils.customutils.Tuple;
 import org.bukkit.enchantments.Enchantment;
+import org.bukkit.inventory.ItemStack;
 import org.bukkit.entity.EntityType;
 import org.bukkit.entity.Player;
 import org.bukkit.potion.PotionEffect;
@@ -98,7 +99,7 @@ public class MathUtil {
 
     public static float getAttributeSpeed(Profile data, boolean sprinting) {
         // Speed is multiplied by 2 for some reason. Thanks CraftBukkit. Fuck you.
-        float attributeSpeed = data.getPlayer().getWalkSpeed() / 2.F;
+        float attributeSpeed = data.getSnapshot().getWalkSpeed() / 2.F;
 
         if (sprinting)
             attributeSpeed *= 1.3F;
@@ -490,10 +491,11 @@ public class MathUtil {
         float f5 = 0.8F;
 
         if (user.getMovementData().isNearWater()) {
-            if (user.getPlayer().getInventory().getBoots() != null
-                    && user.getPlayer().getInventory().getBoots().getEnchantments() != null) {
+            ItemStack boots = user.getSnapshot().getBoots();
 
-                float f3 = user.getPlayer().getInventory().getBoots().getEnchantmentLevel(Enchantment.DEPTH_STRIDER);
+            if (boots != null && boots.getEnchantments() != null) {
+
+                float f3 = boots.getEnchantmentLevel(Enchantment.DEPTH_STRIDER);
 
                 if (f3 > 3.0F) {
                     f3 = 3.0F;

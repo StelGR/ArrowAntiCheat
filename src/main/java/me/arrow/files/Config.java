@@ -85,6 +85,8 @@ public class Config implements Initializer {
 
         IGNORE_BEDROCK("ignore_bedrock_players", false, "Should we ignore bedrock players? I don't recommend this, unless you are facing issues with bedrock players."),
 
+        BEDROCK_TOLERANCE("bedrock_tolerance", 1.5, "Bedrock/Geyser clients report movement differently, so their violation limits and reach tolerance are multiplied by this. Values below 1 are ignored."),
+
         TRANSACTION_KICKS("transaction_kicks", true, "Should we kick for transactions? Do not turn this off unless you are facing issues, because the entire anti cheat almost can be disabled by a cheater cancelling transaction packets."),
 
         BAN_ANIMATION("animation", "", "Animation Settings"),
@@ -95,6 +97,8 @@ public class Config implements Initializer {
 
         CHECK_SETTINGS("check_settings", "", "Check Settings"),
         CHECK_SETTINGS_ALERT_CONSOLE("check_settings.alert_console", false, "Should we also send alerts in console?"),
+        CHECK_SETTINGS_ALERT_CHECK_COOLDOWN_MS("check_settings.alert_check_cooldown_ms", 1000, "How long the same check must stay quiet after it produced an alert, in milliseconds. Raise it on busy servers; 0 disables the cooldown."),
+        CHECK_SETTINGS_ALERT_BUNDLES_PER_SECOND("check_settings.alert_bundles_per_second", 2, "How many alert bundles one player may produce per second, no matter how many checks flag. 0 disables the limit."),
         CHECK_SETTINGS_VIOLATION_RESET_INTERVAL("check_settings.violation_reset_interval", 10, "How often should we clear the player violations? (In minutes)"),
 
         GHOST_BLOCK_FIX(
@@ -109,7 +113,8 @@ public class Config implements Initializer {
         LOGS_CLEAR_DAYS("logs.clear_days", 7, "Logs older than this value of Days will be cleared"),
 
         PUNISH("punishments", "", "Punishment settings"),
-        PUNISH_ENABLED("punishments.enabled", true, "Should we punish players for cheating?"),
+        PUNISH_ENABLED("punishments.enabled", false, "Should we punish players for cheating?", "Off by default: run in shadow mode first, review the alerts, then enable."),
+        PUNISH_DRY_RUN("punishments.dry_run", true, "While true, violations are still counted, alerted and logged, but nobody is banned or kicked.", "Set to false to actually enforce punishments."),
         PUNISH_COMMAND("punishments.command", "ban %player% &8[&6Arrow&8] &cUnfair Advantage", "The command we should run to punish the player"),
 
         WEBHOOK("webhook", "", "Webhook settings"),
@@ -140,7 +145,7 @@ public class Config implements Initializer {
         CANCEL_DUPLICATE_PACKET("cancel_duplicate_packet", true, "Should duplicate 1.17+ movement packets (from item use, attack, or bow spam) be cancelled? Recommended: true"),
 
         NEURAL("neural", "", "Neural Network Settings"),
-        NEURAL_SERVER_URL("neural.server_url", "https://cloud.arrow-anticheat.xyz/", "The URL of the neural network inference server.", "Training is controlled from the server itself"),
+        NEURAL_SERVER_URL("neural.server_url", "", "The URL of the neural network inference server.", "Empty disables it; the Suspicion check stays inactive. When set, a rolling per-tick window of player rotation/movement features is sent to that server, so only point it at an instance you trust."),
         NEURAL_DAMAGE_REDUCTION("neural.damage_reduction", true, "Should suspicious players with low trust factor have their damage reduced?", "At 50 trust: 100% damage, for every 10 trust lost under 50, damage is reduced by 10% (down to 0% at -50 trust)."),
 
         DEBUG("debug", false, "DO NOT TOUCH UNLESS YOU KNOW WHAT YOU ARE DOING"),

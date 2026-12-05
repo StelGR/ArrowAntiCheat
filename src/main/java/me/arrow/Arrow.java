@@ -22,8 +22,6 @@ import me.arrow.managers.logs.LogManager;
 import me.arrow.managers.profile.ProfileManager;
 import me.arrow.managers.profiler.Profiler;
 import me.arrow.managers.themes.ThemeManager;
-import me.arrow.backend.bukkit.listener.BukkitThreadListener;
-import me.arrow.core.thread.ThreadManager;
 import me.arrow.backend.bukkit.nms.NmsManager;
 import me.arrow.playerdata.cache.ChunkCache;import me.arrow.playerdata.data.impl.RodData;
 import me.arrow.playerdata.processors.impl.CollisionProcessor;
@@ -126,9 +124,6 @@ public class Arrow {
 
     @Getter
     private LogManager logManager;
-
-    @Getter
-    private ThreadManager threadManager;
 
     @Getter
     public String serverEdition;
@@ -270,6 +265,7 @@ public class Arrow {
             }
 
             this.chunkCache.preloadLoadedChunksAsync(preloadedChunks -> {
+                try {
                 log("");
                 final String[] HEADER = new String[]{
                         " $$$$$$\\   $$$$$$\\   $$$$$$\\   $$$$$$\\  $$\\  $$\\  $$\\ ",
@@ -291,12 +287,9 @@ public class Arrow {
                 log("");
 
                 log(translate("&6" + "➪  Config file Initialized"));
+                log(translate("&6" + "➪  Enforcement&7: &b" + enforcementMode()));
                 (this.checks = new Checks(getHost())).initialize();
                 log(translate("&6" + "➪  Checks file Initialized"));
-
-                this.threadManager = new ThreadManager();
-                PlatformBackend.get().registerListener(new BukkitThreadListener(this, threadManager));
-                log(translate("&6" + "➪  Thread Manager Initialized"));
 
                 (this.profileManager = new ProfileManager()).initialize();
                 log(translate("&6" + "➪  Profile Manager Initialized"));
@@ -420,6 +413,12 @@ public class Arrow {
                     log(translate("&e[WARN] This server is running a depricated version, meaning the anticheat will still work, but you will not receive any priority or proper support for updates, if there is an issue, you may still report it but do not expect any fix to be implemented."));
                 }
                 hasLoaded = true;
+                } catch (Throwable failure) {
+                    ErrorMonitor.report("Lifecycle", "plugin-enable", failure,
+                            "plugin=" + (getHost() == null ? "Arrow" : getHost().getName())
+                                    + ", hasLoaded=" + hasLoaded);
+                    OtherUtility.log(translate("&c➪  Arrow failed to enable: " + failure));
+                }
             });
         }, 10L);
     }
@@ -451,10 +450,6 @@ public class Arrow {
         try {
             if (this.logManager != null) {
                 this.logManager.shutdown();
-            }
-
-            if (this.threadManager != null) {
-                this.threadManager.shutdown();
             }
 
             if (this.profileManager != null) {
@@ -537,6 +532,17 @@ public class Arrow {
 
     @Getter
     long serverTick;
+
+    /** Human readable enforcement state, printed at startup so nobody assumes bans are live. */
+    private static String enforcementMode() {
+        if (!Config.Setting.PUNISH_ENABLED.getBoolean()) {
+            return "DISABLED (alerts only)";
+        }
+        if (Config.Setting.PUNISH_DRY_RUN.getBoolean()) {
+            return "DRY RUN (alerts only, no bans or kicks)";
+        }
+        return "ENABLED";
+    }
 
     public void logBedrockSupport() {
         boolean enabled = floodgatePresent || geyserPresent;

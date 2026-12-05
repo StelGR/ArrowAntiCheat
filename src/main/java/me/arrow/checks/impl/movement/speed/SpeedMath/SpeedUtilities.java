@@ -105,7 +105,7 @@ public class SpeedUtilities {
 
     public static int getSoulSpeedLevel(Profile profile) {
         try {
-            ItemStack boots = profile.getPlayer().getInventory().getBoots();
+            ItemStack boots = profile.getSnapshot().getBoots();
             if (boots == null || boots.getType() == Material.AIR) return 0;
             Enchantment ss = Enchantment.getByName("SOUL_SPEED");
             return ss != null ? Math.min(3, Math.max(0, boots.getEnchantmentLevel(ss))) : 0;
@@ -116,7 +116,7 @@ public class SpeedUtilities {
 
     public static int getDepthStriderLevel(Profile profile) {
         try {
-            ItemStack boots = profile.getPlayer().getInventory().getBoots();
+            ItemStack boots = profile.getSnapshot().getBoots();
             if (boots == null || !boots.hasItemMeta()) return 0;
             Enchantment ds = Enchantment.getByName("DEPTH_STRIDER");
             return ds != null ? boots.getEnchantmentLevel(ds) : 0;

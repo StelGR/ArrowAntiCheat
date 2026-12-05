@@ -8,6 +8,7 @@ import lombok.Getter;
 import lombok.Setter;
 import me.arrow.managers.profile.Profile;
 import me.arrow.managers.profiler.Profiler;
+import me.arrow.playerdata.PlayerSnapshot;
 import me.arrow.playerdata.data.Data;
 import me.arrow.utils.EntityUtil;
 import org.bukkit.Location;
@@ -93,11 +94,13 @@ public class VehicleData implements Data {
                     steerAgeTicks = Math.min(1000, steerAgeTicks + 1);
                 }
 
-                if (profile.getPlayer().isInsideVehicle()) {
+                PlayerSnapshot state = profile.getSnapshot();
+
+                if (state.isInsideVehicle()) {
                     sinceVehicleTicks = 0;
 
-                    if (profile.getPlayer().getVehicle() != null) {
-                        updateSnapshot(profile.getPlayer().getVehicle());
+                    if (state.getVehicle() != null) {
+                        updateSnapshot(state.getVehicle());
                         vehicleMoveTicks++;
                     }
 
